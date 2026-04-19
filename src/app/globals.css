@@ -31,10 +31,28 @@
   --radius-input: 8px;
 }
 
+/*
+ * Short aliases — match the variable names emitted by Claude Design handoffs
+ * so snippets like `color: var(--ink)` can be pasted as-is.
+ */
+:root {
+  --bg: var(--color-bg);
+  --paper: var(--color-paper);
+  --ink: var(--color-ink);
+  --soft: var(--color-soft);
+  --muted: var(--color-muted);
+  --line: var(--color-line);
+  --accent: var(--color-accent);
+  --accent-soft: var(--color-accent-soft);
+  --warn: var(--color-warn);
+  --danger: var(--color-danger);
+  --yellow: var(--color-yellow);
+}
+
 html,
 body {
-  background: var(--color-bg);
-  color: var(--color-ink);
+  background: var(--bg);
+  color: var(--ink);
 }
 
 body {
