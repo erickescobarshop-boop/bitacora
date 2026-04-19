@@ -65,17 +65,16 @@ export default function Home() {
         </aside>
 
         <div className="mt-8">
-          <button
-            type="button"
-            disabled
-            className="w-full rounded-btn bg-ink py-[14px] font-sans text-[15px] font-semibold text-bg opacity-40"
+          <a
+            href="/prototype/"
+            className="block w-full rounded-btn bg-ink py-[14px] text-center font-sans text-[15px] font-semibold text-bg transition-opacity hover:opacity-90"
           >
-            Coming soon
-          </button>
+            Try the prototype →
+          </a>
         </div>
 
         <p className="mt-4 text-center font-sans text-[12px] text-muted">
-          Early development · v0.1
+          Spanish · functional · bring your own API key
         </p>
 
         <footer className="mt-auto pt-14 space-y-1 text-center font-sans text-[11px] uppercase tracking-[0.15em] text-muted">
