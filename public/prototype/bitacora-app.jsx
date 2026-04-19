@@ -10,6 +10,8 @@ function Recorder({ onDone, onCancel }) {
   const [levels, setLevels] = uS(Array(40).fill(0.1));
   const [errorMsg, setErrorMsg] = uS('');
   const [transcribing, setTranscribing] = uS(false);
+  const [modelProgress, setModelProgress] = uS(null); // 0..100 during download
+  const [transcribeMode, setTranscribeMode] = uS(''); // 'local' | 'cloud' | ''
 
   const mediaRef = uR(null);
   const chunksRef = uR([]);
@@ -42,33 +44,56 @@ function Recorder({ onDone, onCancel }) {
         setTranscribing(true);
         try {
           const cfg = store.get('bitacora.config');
-          // Para transcribir necesitamos OpenAI (Whisper). Si usuario eligió Anthropic,
-          // chequeamos si hay una segunda key OpenAI guardada.
           const oaiKey = cfg.provider === 'openai' ? cfg.apiKey : (cfg.openaiKey || null);
-          if (!oaiKey) {
-            // Guardamos el audio sin transcribir
-            const entry = {
-              id: uid(), createdAt: Date.now(), duration,
-              audioBlob: blob,
-              text: '', status: 'no-transcription',
-              note: 'No hay API key de OpenAI cargada para transcribir. Agregala en settings.',
-            };
-            saveEntry(entry);
-            onDone(entry);
+
+          // Try on-device Whisper first (free, private). Fall back to the
+          // cloud only if the user opted out or local transcription fails.
+          const preferCloud = cfg.transcribe === 'cloud';
+          let result = null;
+
+          const tryLocal = async () => {
+            setTranscribeMode('local');
+            const r = await transcribeLocally(blob, (pct) => setModelProgress(pct));
+            setModelProgress(null);
+            return r;
+          };
+
+          const tryCloud = async () => {
+            if (!oaiKey) throw new Error('Falta una API key de OpenAI para la transcripción cloud.');
+            setTranscribeMode('cloud');
+            return await transcribeWithOpenAI(blob, oaiKey);
+          };
+
+          if (preferCloud && oaiKey) {
+            result = await tryCloud();
           } else {
-            const result = await transcribeWithOpenAI(blob, oaiKey);
-            const entry = {
-              id: uid(), createdAt: Date.now(), duration: result.duration || duration,
-              audioBlob: blob,
-              text: result.text, segments: result.segments,
-              status: 'ready',
-            };
-            saveEntry(entry);
-            onDone(entry);
+            try {
+              result = await tryLocal();
+            } catch (localErr) {
+              console.warn('Local Whisper failed, trying cloud', localErr);
+              if (oaiKey) {
+                try { result = await tryCloud(); }
+                catch (cloudErr) { throw localErr; }
+              } else {
+                throw localErr;
+              }
+            }
           }
+
+          const entry = {
+            id: uid(), createdAt: Date.now(),
+            duration: result.duration || duration,
+            audioBlob: blob,
+            text: result.text, segments: result.segments || [],
+            status: 'ready',
+            transcribedBy: transcribeMode || 'local',
+          };
+          saveEntry(entry);
+          onDone(entry);
         } catch (err) {
           setErrorMsg(err.message || 'Error al transcribir');
           setTranscribing(false);
+          setModelProgress(null);
           setState('idle');
         }
       };
@@ -208,11 +233,34 @@ function Recorder({ onDone, onCancel }) {
               animation: 'spin 1s linear infinite',
             }} />
             <div style={{ fontFamily: F.serif, fontSize: 22, textAlign: 'center' }}>
-              {transcribing ? 'transcribiendo tu audio...' : 'procesando...'}
+              {modelProgress !== null
+                ? 'descargando modelo...'
+                : transcribing
+                  ? 'transcribiendo tu audio...'
+                  : 'procesando...'}
             </div>
-            <div style={{ fontSize: 12, opacity: 0.5, textAlign: 'center', maxWidth: 300, lineHeight: 1.5 }}>
-              estamos usando tu api key para convertir el audio a texto. esto puede tardar 5-30 segundos.
-            </div>
+            {modelProgress !== null ? (
+              <div style={{ width: 260, maxWidth: '80%' }}>
+                <div style={{
+                  height: 6, borderRadius: 3, background: 'rgba(255,255,255,0.12)',
+                  overflow: 'hidden',
+                }}>
+                  <div style={{
+                    width: `${modelProgress}%`, height: '100%',
+                    background: C.paper, transition: 'width .15s ease',
+                  }} />
+                </div>
+                <div style={{ fontSize: 11, opacity: 0.55, textAlign: 'center', marginTop: 10, lineHeight: 1.5 }}>
+                  Primera vez: ~75 MB. Se guarda local y las próximas grabaciones transcriben al toque, sin internet.
+                </div>
+              </div>
+            ) : (
+              <div style={{ fontSize: 12, opacity: 0.5, textAlign: 'center', maxWidth: 300, lineHeight: 1.5 }}>
+                {transcribeMode === 'cloud'
+                  ? 'usando OpenAI Whisper (cloud). el audio se envía una vez a tu provider.'
+                  : 'transcripción on-device — el audio no sale del teléfono.'}
+              </div>
+            )}
           </>
         )}
       </div>
