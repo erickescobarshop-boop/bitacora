@@ -65,9 +65,11 @@ function Recorder({ onDone, onCancel }) {
           const cfg = store.get('bitacora.config');
           const oaiKey = cfg.provider === 'openai' ? cfg.apiKey : (cfg.openaiKey || null);
 
-          // Try on-device Whisper first (free, private). Fall back to the
-          // cloud only if the user opted out or local transcription fails.
-          const preferCloud = cfg.transcribe === 'cloud';
+          // Default: prefer cloud (OpenAI Whisper large-v3) when the user
+          // has a key — that's the high-quality path they paid for. Fall
+          // back to on-device tiny only if there's no key, or if the user
+          // explicitly set cfg.transcribe === 'local'.
+          const preferLocal = cfg.transcribe === 'local' || !oaiKey;
           let result = null;
 
           const tryLocal = async () => {
@@ -83,9 +85,7 @@ function Recorder({ onDone, onCancel }) {
             return await transcribeWithOpenAI(blob, oaiKey);
           };
 
-          if (preferCloud && oaiKey) {
-            result = await tryCloud();
-          } else {
+          if (preferLocal) {
             try {
               result = await tryLocal();
             } catch (localErr) {
@@ -96,6 +96,14 @@ function Recorder({ onDone, onCancel }) {
               } else {
                 throw localErr;
               }
+            }
+          } else {
+            try {
+              result = await tryCloud();
+            } catch (cloudErr) {
+              console.warn('Cloud Whisper failed, trying local', cloudErr);
+              try { result = await tryLocal(); }
+              catch (localErr) { throw cloudErr; }
             }
           }
 
@@ -750,6 +758,11 @@ function EntryDetail({ entry, onBack, onDelete }) {
         <Btn variant="ghost" onClick={onBack} size="sm">← volver</Btn>
         <div style={{ fontSize: 11, color: C.muted, textTransform: 'uppercase', letterSpacing: 2, marginTop: 24 }}>
           {fmtDate(entry.createdAt)} · {fmtTime(entry.createdAt)} · {fmtDur(entry.duration)}
+          {entry.transcribedBy && (
+            <span style={{ marginLeft: 8, color: entry.transcribedBy === 'cloud' ? C.accent : C.muted }}>
+              · {entry.transcribedBy === 'cloud' ? 'OpenAI Whisper (cloud)' : 'Whisper local (tiny)'}
+            </span>
+          )}
         </div>
         <div style={{ fontFamily: F.serif, fontSize: 28, color: C.ink, marginTop: 6, letterSpacing: -0.5 }}>
           Registro
