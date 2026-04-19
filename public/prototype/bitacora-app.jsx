@@ -35,11 +35,30 @@ function Recorder({ onDone, onCancel }) {
       audioCtxRef.current = ac;
       analyserRef.current = analyser;
 
-      const rec = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+      // Pick the best mime type the browser actually supports. iOS Safari
+      // rejects audio/webm and defaults to audio/mp4, so we probe instead
+      // of hardcoding a format the recorder might silently drop.
+      const mimeCandidates = [
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/mp4;codecs=mp4a.40.2',
+        'audio/mp4',
+        'audio/aac',
+      ];
+      let chosenMime = '';
+      for (const m of mimeCandidates) {
+        if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported?.(m)) {
+          chosenMime = m; break;
+        }
+      }
+      const rec = chosenMime
+        ? new MediaRecorder(stream, { mimeType: chosenMime })
+        : new MediaRecorder(stream);
       chunksRef.current = [];
       rec.ondataavailable = e => e.data.size > 0 && chunksRef.current.push(e.data);
       rec.onstop = async () => {
-        const blob = new Blob(chunksRef.current, { type: 'audio/webm' });
+        const actualMime = rec.mimeType || chosenMime || 'audio/webm';
+        const blob = new Blob(chunksRef.current, { type: actualMime });
         const duration = (Date.now() - startedAtRef.current) / 1000;
         setTranscribing(true);
         try {
@@ -98,7 +117,9 @@ function Recorder({ onDone, onCancel }) {
         }
       };
 
-      rec.start();
+      // Flush a chunk every second so long recordings don't hinge on a
+      // single ondataavailable at stop time — safer across browsers.
+      rec.start(1000);
       mediaRef.current = rec;
       startedAtRef.current = Date.now();
       setState('recording');
@@ -409,6 +430,7 @@ function Report({ onBack }) {
   const [err, setErr] = uS('');
   const [actionMsg, setActionMsg] = uS('');
   const [busy, setBusy] = uS('');
+  const [pdfFallback, setPdfFallback] = uS(null); // { url, filename }
 
   uE(() => { generate(); }, []);
 
@@ -418,10 +440,17 @@ function Report({ onBack }) {
   };
 
   const handlePDF = async () => {
-    setBusy('pdf'); setActionMsg('');
+    setBusy('pdf'); setActionMsg(''); setPdfFallback(null);
     try {
       const r = await exportReportAsPDF(text, pdfMeta());
-      if (r.via === 'download') setActionMsg('PDF descargado a tu dispositivo.');
+      if (r.via === 'share') setActionMsg('Listo, elegí dónde guardar o con quién compartir.');
+      else if (r.via === 'cancelled') setActionMsg('Compartir cancelado.');
+      else if (r.via === 'open' && r.url) {
+        setPdfFallback({ url: r.url, filename: r.filename });
+        setActionMsg('Si no se abrió solo, tocá el link de abajo.');
+      } else {
+        setActionMsg('PDF generado.');
+      }
     } catch (e) {
       setActionMsg('Error generando PDF: ' + (e.message || e));
     }
@@ -524,6 +553,23 @@ function Report({ onBack }) {
             </div>
             {actionMsg && (
               <div style={{ marginTop: 10, fontSize: 12, color: C.soft }}>{actionMsg}</div>
+            )}
+            {pdfFallback && (
+              <div style={{ marginTop: 8 }}>
+                <a
+                  href={pdfFallback.url}
+                  download={pdfFallback.filename}
+                  target="_blank"
+                  rel="noopener"
+                  style={{
+                    display: 'inline-block', padding: '10px 14px', borderRadius: 10,
+                    background: C.accentSoft, color: C.accent,
+                    fontSize: 13, fontWeight: 600, textDecoration: 'none',
+                  }}
+                >
+                  📄 Abrir PDF ({pdfFallback.filename})
+                </a>
+              </div>
             )}
           </>
         )}

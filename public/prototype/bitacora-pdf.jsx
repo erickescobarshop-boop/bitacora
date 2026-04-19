@@ -152,26 +152,52 @@ function buildReportPDF(markdown, meta) {
   return doc;
 }
 
-// Exports the report as a PDF. Uses the Web Share API (iOS share sheet) if
-// available; otherwise triggers a browser download.
+// Exports the report as a PDF. On iOS we prefer the share sheet; when that
+// isn't available (or gets rejected outside a gesture) we open the PDF in a
+// new tab so Safari's PDF preview takes over — the user can then hit the
+// native share icon to send it to Files / iCloud / Mail / their psi.
+//
+// Returns { ok, via, url?, filename? } — when `via` is "open" the caller
+// should expose the url to the user as a fallback link, because iOS can
+// swallow the auto-triggered click in some PWA configurations.
 async function exportReportAsPDF(markdown, meta) {
   const doc = buildReportPDF(markdown, meta);
   const filename = `bitacora-informe-${new Date().toISOString().slice(0, 10)}.pdf`;
   const blob = doc.output('blob');
+  const url = URL.createObjectURL(blob);
 
   if (navigator.canShare) {
     const file = new File([blob], filename, { type: 'application/pdf' });
     if (navigator.canShare({ files: [file] })) {
       try {
         await navigator.share({ files: [file], title: 'Bitácora — informe' });
+        URL.revokeObjectURL(url);
         return { ok: true, via: 'share' };
       } catch (err) {
-        if (err && err.name === 'AbortError') return { ok: false, via: 'cancelled' };
+        if (err && err.name === 'AbortError') {
+          URL.revokeObjectURL(url);
+          return { ok: false, via: 'cancelled' };
+        }
+        // Other share errors fall through to the open-in-tab fallback.
       }
     }
   }
-  doc.save(filename);
-  return { ok: true, via: 'download' };
+
+  // Fallback: open the blob in a new tab. Desktop triggers download; iOS
+  // Safari shows the PDF preview with a native share button.
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.target = '_blank';
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+
+  // Keep the URL alive long enough for a follow-up tap if iOS swallowed
+  // the auto-click. Caller can show the url as a visible link.
+  setTimeout(() => URL.revokeObjectURL(url), 5 * 60 * 1000);
+  return { ok: true, via: 'open', url, filename };
 }
 
 // Hand off the report text (no PDF) via the iOS share sheet — for the

@@ -4,8 +4,18 @@
 
 // ─── Transcripción con Whisper (OpenAI) ───────────────────────
 async function transcribeWithOpenAI(audioBlob, apiKey) {
+  // Pick a filename extension that matches the blob's real MIME so OpenAI's
+  // server demuxes correctly. iOS produces mp4; Chrome/Firefox produce webm.
+  const t = (audioBlob.type || '').toLowerCase();
+  const ext = t.includes('mp4') || t.includes('m4a') ? 'mp4'
+    : t.includes('webm') ? 'webm'
+    : t.includes('wav') ? 'wav'
+    : t.includes('ogg') ? 'ogg'
+    : t.includes('mpeg') ? 'mp3'
+    : 'webm';
+
   const form = new FormData();
-  form.append('file', audioBlob, 'audio.webm');
+  form.append('file', audioBlob, `audio.${ext}`);
   form.append('model', 'whisper-1');
   form.append('language', 'es');
   form.append('response_format', 'verbose_json');
