@@ -1,36 +1,45 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Bitácora
 
-## Getting Started
+> Honest material for your next therapy session.
 
-First, run the development server:
+An open-source voice notebook for people who want to arrive to their psychologist with organized thoughts. You record short audios during the week, the app transcribes them privately, and before your session it generates a structured report with verbatim quotes and observable patterns.
+
+**Bitácora does not diagnose, does not interpret, does not give emotional advice.** It counts, groups, surfaces your own words, and suggests open questions. Your therapist does the clinical work.
+
+## Status
+
+Early development — this repository currently contains scaffolding only. The product follows a detailed design handoff (to be imported in a follow-up commit).
+
+## Core principles (non-negotiable)
+
+1. Does not replace your therapist.
+2. Informed consent in onboarding.
+3. Radical transparency — AI system prompts are public and versioned.
+4. Bring Your Own Key (BYOK) — the app never holds API keys for users.
+5. Your data stays on your device, encrypted locally. No backend.
+6. Always exportable — PDF, plain text, JSON.
+7. No emotional gamification — no streaks, no points, no mood emojis.
+8. Crisis detection — if the user mentions self-harm, the app shows crisis resources and stops trying to "help" conversationally.
+9. Public audit — changes to the AI system prompt require review by an advisory psychologist.
+10. AGPL-3.0 — if you fork it commercially, you open your changes.
+
+## Stack
+
+- Next.js 16 · React 19 · TypeScript
+- Tailwind CSS 4
+- PWA, installable from any modern browser
+- No backend. Local-only storage, Web Crypto encryption (to be added)
+- Multi-provider AI: OpenAI, Anthropic, OpenRouter (BYOK)
+
+## Running locally
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## License
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+[AGPL-3.0](LICENSE). See file for full text.

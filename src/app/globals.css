@@ -1,26 +1,44 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+ * Bitácora design tokens.
+ * Source of truth: design_handoff_bitacora/designs/bitacora-shared.jsx
+ * Any token change must stay in sync with the handoff or the new spec.
+ */
+
+@theme {
+  /* Palette — warm off-white paper, ink typography, moderated accent. */
+  --color-bg: #faf7f2;
+  --color-paper: #ffffff;
+  --color-ink: #1a1a1a;
+  --color-soft: #5a5650;
+  --color-muted: #9a958d;
+  --color-line: #e8e4dd;
+  --color-accent: #2d5f3f;
+  --color-accent-soft: #e8efe9;
+  --color-warn: #c2410c;
+  --color-danger: #b91c1c;
+  --color-yellow: #fef3c7;
+
+  /* Typography — Inter (UI), Fraunces (human moments), JetBrains Mono (timers / keys / data). */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-serif: var(--font-fraunces), Georgia, serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+
+  /* Radius scale. */
+  --radius-card: 14px;
+  --radius-btn: 10px;
+  --radius-input: 8px;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html,
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
