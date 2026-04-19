@@ -132,24 +132,40 @@ const generateReportWithOpenAI = (transcripts, apiKey) =>
   generateReportWithOpenAICompat(transcripts, apiKey);
 
 // Wrapper para OpenRouter
-const generateReportWithOpenRouter = (transcripts, apiKey, model = 'anthropic/claude-3.5-sonnet') =>
+const OPENROUTER_DEFAULT_MODEL = 'anthropic/claude-sonnet-4.6';
+
+// Rewrite retired slugs from the mid-2024 handoff so users who onboarded
+// before the model refresh don't hit a 404 on generate.
+const OPENROUTER_MODEL_MIGRATIONS = {
+  'anthropic/claude-3.5-sonnet': 'anthropic/claude-sonnet-4.6',
+  'anthropic/claude-3.5-haiku': 'anthropic/claude-haiku-4.5',
+  'google/gemini-pro-1.5': 'google/gemini-2.5-pro',
+};
+
+function normalizeOpenRouterModel(model) {
+  return OPENROUTER_MODEL_MIGRATIONS[model] || model || OPENROUTER_DEFAULT_MODEL;
+}
+
+const generateReportWithOpenRouter = (transcripts, apiKey, model = OPENROUTER_DEFAULT_MODEL) =>
   generateReportWithOpenAICompat(transcripts, apiKey, {
     baseUrl: 'https://openrouter.ai/api/v1',
-    model,
+    model: normalizeOpenRouterModel(model),
     extraHeaders: {
       'HTTP-Referer': window.location.origin,
       'X-Title': 'Bitácora',
     },
   });
 
-// Modelos recomendados en OpenRouter para informes clínicos
+// Modelos recomendados en OpenRouter para informes clínicos (abril 2026).
+// Free tier primero para que la app siga siendo verdaderamente gratis.
 const OPENROUTER_MODELS = [
-  { id: 'anthropic/claude-3.5-sonnet', name: 'Claude 3.5 Sonnet', cost: '~$0.003/audio', recommended: true },
-  { id: 'anthropic/claude-3.5-haiku', name: 'Claude 3.5 Haiku', cost: '~$0.001/audio' },
-  { id: 'openai/gpt-4o', name: 'GPT-4o', cost: '~$0.005/audio' },
+  { id: 'meta-llama/llama-3.3-70b-instruct:free', name: 'Llama 3.3 70B · gratis', cost: '$0.00/audio', free: true },
+  { id: 'anthropic/claude-sonnet-4.6', name: 'Claude Sonnet 4.6', cost: '~$0.003/audio', recommended: true },
+  { id: 'anthropic/claude-haiku-4.5', name: 'Claude Haiku 4.5', cost: '~$0.001/audio' },
+  { id: 'anthropic/claude-opus-4.7', name: 'Claude Opus 4.7', cost: '~$0.015/audio' },
+  { id: 'openai/gpt-5', name: 'GPT-5', cost: '~$0.01/audio' },
   { id: 'openai/gpt-4o-mini', name: 'GPT-4o mini', cost: '~$0.0003/audio' },
-  { id: 'google/gemini-pro-1.5', name: 'Gemini 1.5 Pro', cost: '~$0.004/audio' },
-  { id: 'meta-llama/llama-3.3-70b-instruct', name: 'Llama 3.3 70B', cost: '~$0.0005/audio' },
+  { id: 'google/gemini-2.5-pro', name: 'Gemini 2.5 Pro', cost: '~$0.004/audio' },
 ];
 
 // ─── Test de API key ──────────────────────────────────────────
