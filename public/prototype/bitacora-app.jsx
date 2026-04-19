@@ -407,8 +407,44 @@ function Report({ onBack }) {
   const [loading, setLoading] = uS(true);
   const [text, setText] = uS('');
   const [err, setErr] = uS('');
+  const [actionMsg, setActionMsg] = uS('');
+  const [busy, setBusy] = uS('');
 
   uE(() => { generate(); }, []);
+
+  const pdfMeta = () => {
+    const cfg = store.get('bitacora.config', {});
+    return { psi: cfg.psi, patient: cfg.patient };
+  };
+
+  const handlePDF = async () => {
+    setBusy('pdf'); setActionMsg('');
+    try {
+      const r = await exportReportAsPDF(text, pdfMeta());
+      if (r.via === 'download') setActionMsg('PDF descargado a tu dispositivo.');
+    } catch (e) {
+      setActionMsg('Error generando PDF: ' + (e.message || e));
+    }
+    setBusy('');
+  };
+
+  const handleShare = async () => {
+    setBusy('share'); setActionMsg('');
+    try {
+      const r = await shareReportText(text, pdfMeta());
+      if (r.via === 'clipboard') setActionMsg('Informe copiado al portapapeles — pegalo donde quieras mandárselo.');
+    } catch (e) {
+      setActionMsg('Error al compartir: ' + (e.message || e));
+    }
+    setBusy('');
+  };
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setActionMsg('Copiado.');
+    } catch { setActionMsg('No se pudo copiar.'); }
+  };
 
   const generate = async () => {
     setLoading(true); setErr('');
@@ -475,17 +511,21 @@ function Report({ onBack }) {
         </Card>
 
         {!loading && !err && (
-          <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
-            <Btn variant="secondary" onClick={() => navigator.clipboard.writeText(text)}>
-              Copiar
-            </Btn>
-            <Btn variant="secondary" onClick={generate}>
-              Regenerar
-            </Btn>
-            <Btn variant="accent" style={{ flex: 1 }}>
-              Enviar a mi psi →
-            </Btn>
-          </div>
+          <>
+            <div style={{ display: 'flex', gap: 8, marginTop: 16, flexWrap: 'wrap' }}>
+              <Btn variant="secondary" onClick={handleCopy}>Copiar</Btn>
+              <Btn variant="secondary" onClick={generate}>Regenerar</Btn>
+              <Btn variant="secondary" onClick={handlePDF} disabled={busy === 'pdf'}>
+                {busy === 'pdf' ? 'Generando PDF...' : '📄 PDF'}
+              </Btn>
+              <Btn variant="accent" style={{ flex: 1, minWidth: 160 }} onClick={handleShare} disabled={busy === 'share'}>
+                {busy === 'share' ? 'Abriendo...' : 'Enviar a mi psi →'}
+              </Btn>
+            </div>
+            {actionMsg && (
+              <div style={{ marginTop: 10, fontSize: 12, color: C.soft }}>{actionMsg}</div>
+            )}
+          </>
         )}
       </div>
     </div>
